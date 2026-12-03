@@ -1,0 +1,52 @@
+# CBOMkit doğrulama deneyi — ÖN KAYIT (pre-registration)
+# Bu tahminler CBOMkit çalıştırılmadan ÖNCE, 3 Aralık 2026'da yazıldı.
+# Dayanak: sonar-cryptography 1.7.0 kural dizinleri (yalnızca jca/, bc/, ssl/, random/)
+# ve CBOMkit-theia README'si (sertifika, anahtar, secret, java.security, openssl.cnf).
+# NOT: Bu pilot, benchmark DEĞİLDİR; yalnızca hipotezi sınamak içindir.
+#
+# Alanlar:
+#   source:     api | library | config | artifact | dependency
+#   quantum:    shor (RSA/ECC — kırılır) | grover (simetrik/özet — güvenlik payı azalır) | none
+#   hyperion:   sonar-cryptography/cbomkit-action için tahmin (yes | partial | no)
+#   theia:      cbomkit-theia için tahmin (yes | partial | no | n/a)
+
+cases:
+  # --- Doğrudan API (pozitif kontrol) ---
+  - {id: D1, file: DirectApiExamples.java, source: api,     what: "JCA RSA-2048 keygen + SHA256withRSA",       quantum: shor,   hyperion: yes, theia: n/a}
+  - {id: D2, file: DirectApiExamples.java, source: api,     what: "JCA AES-256-GCM",                           quantum: grover, hyperion: yes, theia: n/a}
+  - {id: D3, file: DirectApiExamples.java, source: api,     what: "JCA ECDH secp256r1",                        quantum: shor,   hyperion: yes, theia: n/a}
+  - {id: D4, file: DirectApiExamples.java, source: api,     what: "BC lightweight RSA-2048 keygen",            quantum: shor,   hyperion: yes, theia: n/a}
+  - {id: D5, file: DirectApiExamples.java, source: api,     what: "BC lightweight AES-GCM",                    quantum: grover, hyperion: yes, theia: n/a}
+  - {id: D6, file: DirectApiExamples.java, source: api,     what: "SSLContext TLSv1.3",                        quantum: shor,   hyperion: yes, theia: n/a}
+
+  # --- Üst seviye kütüphane ---
+  - {id: L1,  file: LibraryExamples.java, source: library,  what: "jjwt RS256 (keygen + imza kütüphanede)",    quantum: shor,   hyperion: no,  theia: n/a}
+  - {id: L2,  file: LibraryExamples.java, source: library,  what: "jjwt HS256",                                quantum: grover, hyperion: no,  theia: n/a}
+  - {id: L3a, file: LibraryExamples.java, source: api,      what: "JCA EC keygen (jjwt için)",                 quantum: shor,   hyperion: yes, theia: n/a}
+  - {id: L3b, file: LibraryExamples.java, source: library,  what: "jjwt ES256 imza",                           quantum: shor,   hyperion: no,  theia: n/a}
+  - {id: L4,  file: LibraryExamples.java, source: library,  what: "nimbus RSA-2048 JWK + RS256",               quantum: shor,   hyperion: no,  theia: n/a}
+  - {id: L5,  file: LibraryExamples.java, source: library,  what: "nimbus P-256 JWK + ES256",                  quantum: shor,   hyperion: no,  theia: n/a}
+  - {id: L6,  file: LibraryExamples.java, source: library,  what: "nimbus JWE RSA-OAEP-256 + A256GCM",         quantum: shor,   hyperion: no,  theia: n/a}
+  - {id: S1,  file: SecurityConfig.java,  source: library,  what: "Spring Security NimbusJwtDecoder RS256",    quantum: shor,   hyperion: no,  theia: n/a}
+  - {id: S2,  file: SecurityConfig.java,  source: library,  what: "Spring Security BCrypt",                    quantum: grover, hyperion: no,  theia: n/a}
+
+  # --- Konfigürasyon ---
+  - {id: C1, file: application.yml, source: config, what: "server.ssl: TLS sürümleri, şifre takımları, PKCS12", quantum: shor,   hyperion: no, theia: no}
+  - {id: C2, file: application.yml, source: config, what: "spring.ssl.bundle truststore",                       quantum: shor,   hyperion: no, theia: no}
+  - {id: C3, file: application.yml, source: config, what: "oauth2 jws-algorithms RS256,ES256",                  quantum: shor,   hyperion: no, theia: no}
+  - {id: C4, file: application.yml, source: config, what: "Kafka SASL_SSL + SCRAM-SHA-512 + TLSv1.3",           quantum: shor,   hyperion: no, theia: no}
+
+  # --- Kriptografik dosyalar (Theia'nın alanı) ---
+  - {id: A1, file: tls/server-cert.pem,      source: artifact, what: "X.509 sertifika, RSA-2048/SHA256withRSA", quantum: shor, hyperion: n/a, theia: yes}
+  - {id: A2, file: tls/server-keystore.p12,  source: artifact, what: "PKCS12 anahtar deposu (parolalı)",        quantum: shor, hyperion: n/a, theia: partial}
+  - {id: A3, file: application.yml,          source: artifact, what: "düz metin parolalar (changeit)",         quantum: none, hyperion: n/a, theia: partial}
+
+  # --- Bağımlılık ---
+  - {id: P1, file: pom.xml, source: dependency, what: "spring-boot-starter-oauth2-resource-server → nimbus-jose-jwt (geçişli)", quantum: shor, hyperion: no, theia: no}
+  - {id: P3, file: pom.xml, source: dependency, what: "jjwt 0.12.6",          quantum: shor, hyperion: no, theia: no}
+  - {id: P4, file: pom.xml, source: dependency, what: "bcprov-jdk18on 1.80",  quantum: shor, hyperion: no, theia: no}
+
+# Hipotez sınaması:
+#  - D1–D6 ve L3a yakalanmazsa: kurulum/derleme sorunu var demektir (pozitif kontrol başarısız) → önce bunu çöz.
+#  - L*, S*, C*, P* büyük ölçüde yakalanmazsa: hipotez desteklenir.
+#  - L*/S*/C* çoğunlukla yakalanırsa: B planı (ağırlık önceliklendirme + öneri katmanına kayar).

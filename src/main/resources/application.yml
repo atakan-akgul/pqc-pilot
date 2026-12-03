@@ -1,0 +1,46 @@
+# Konfigürasyon kaynaklı kullanımlar (framework konfigürasyonu)
+
+# CASE C1: Gömülü sunucu TLS — PKCS12 anahtar deposu (RSA-2048), TLS sürümleri ve şifre takımları
+server:
+  port: 8443
+  ssl:
+    enabled: true
+    key-store: classpath:tls/server-keystore.p12
+    key-store-type: PKCS12
+    key-store-password: changeit
+    key-alias: server
+    enabled-protocols: TLSv1.2,TLSv1.3
+    ciphers: TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_AES_256_GCM_SHA384
+
+spring:
+  # CASE C2: Spring Boot SSL bundle (istemci tarafı güven deposu)
+  ssl:
+    bundle:
+      jks:
+        client:
+          truststore:
+            location: classpath:tls/truststore.p12
+            password: changeit
+            type: PKCS12
+
+  # CASE C3: OAuth2 Resource Server — JWT imza algoritması ve JWK kaynağı
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: https://auth.example.com/.well-known/jwks.json
+          jws-algorithms: RS256,ES256
+
+  # CASE C4: Kafka istemcisi — SSL/TLS + SASL SCRAM-SHA-512
+  kafka:
+    bootstrap-servers: kafka.example.com:9093
+    security:
+      protocol: SASL_SSL
+    ssl:
+      trust-store-location: classpath:tls/truststore.p12
+      trust-store-password: changeit
+      trust-store-type: PKCS12
+    properties:
+      sasl.mechanism: SCRAM-SHA-512
+      ssl.enabled.protocols: TLSv1.3
+      ssl.endpoint.identification.algorithm: https
